@@ -1,0 +1,40 @@
+# Gestione Non Conformità & Qualità dei Dati — Demo
+
+Demo pubblica di due strumenti di gestione qualità per una **PMI manifatturiera simulata**: il registro delle non conformità (reclami, difetti, resi) e i controlli di coerenza dei dati. Dati generati, zero dati aziendali.
+
+> Il mestiere è lo stesso in ogni processo dove un errore in uscita costa caro — qualità, back-office, amministrazione: **intercettarlo prima che arrivi al cliente**. L'errore intercettato costa molto meno di quello che esce.
+
+## 📋 Cosa contiene
+
+| Tab | Contenuto |
+|-----|-----------|
+| **Registro segnalazioni** | 24 mesi di reclami/difetti/resi: filtri per stato/cliente/tipo, KPI (aperte, pezzi coinvolti, costo) |
+| **Pareto & Trend** | La regola 80/20 applicata ai problemi: il Pareto decide dove concentrare le azioni. Trend mensile, ripartizione per origine |
+| **Costo della non qualità** | Costo mensile e incidenza sul fatturato con soglia di attenzione; costo per cliente. Un errore è un costo doppio: rilavorazione + capacità usata per rifare il lavoro |
+| **Coerenza dei dati** | Controlli automatici tra due fonti (reparto vs gestionale) con soglia regolabile — 2 scarti da scovare. Stesso principio di qualsiasi quadratura tra sistemi |
+| **Metodo** | Come si gestisce una segnalazione (contenimento → causa → azione → verifica) e perché è lo stesso mestiere delle operations |
+
+## 🧠 Principi
+
+- **Si cerca la causa, non il colpevole** — il punto non è "zero errori", è **zero errori ripetuti**
+- **Una segnalazione non si chiude finché l'azione correttiva non è verificata**
+- **Origine ≠ colpa** — "materiale da fornitore" apre una rivalsa, "specifica non chiara" apre una revisione degli accordi
+- **Nessun numero viene pubblicato se una quadratura non torna** — un report sbagliato è peggio di un report in ritardo
+
+## 🚀 Avvio
+
+```bash
+git clone https://github.com/andrea-milaneschi/nc-register-demo.git
+cd nc-register-demo
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Nessun file esterno richiesto (dati deterministici, seed fisso).
+
+## 👤 Autore
+
+**Andrea Milaneschi** — Responsabile Laboratorio Controllo Qualità e R&S. Master in Controllo di Gestione (24ORE Business School, in corso).
+
+- 📧 andreamilaneschi95@gmail.com
+- 🔗 [GitHub](https://github.com/andrea-milaneschi)
