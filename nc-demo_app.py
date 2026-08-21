@@ -254,9 +254,10 @@ with tabs[3]:
 
     quad = pd.DataFrame({'mese': mesi_q, 'Reparto (fonte A)': fonte_a.values, 'Gestionale (fonte B)': fonte_b.values})
     quad['scarto'] = quad['Gestionale (fonte B)'] / quad['Reparto (fonte A)'] - 1
-    quad['esito'] = np.where(quad['scarto'].abs() <= soglia, 'OK', 'DA VERIFICARE')
+    quad['ko'] = quad['scarto'].abs() > soglia
+    quad['esito'] = np.where(quad['ko'], '⚠ Verifica', '✓ OK')
 
-    n_ko = (quad['esito'] == 'DA VERIFICARE').sum()
+    n_ko = int(quad['ko'].sum())
     k1, k2, k3 = st.columns(3)
     k1.metric('Righe controllate', '12')
     k2.metric('Coerenti', str(12 - n_ko))
@@ -264,21 +265,53 @@ with tabs[3]:
     st.markdown(badge(f'{n_ko} scarti oltre la soglia del {pct(soglia)} — intercettati prima del report',
                       'bad' if n_ko else 'ok'), unsafe_allow_html=True)
 
+    # Grafico di controllo: banda di tolleranza ombreggiata + lollipop degli scarti
+    y_max = max(0.08, quad['scarto'].abs().max() * 1.25)
     fig = go.Figure()
-    colori = np.where(quad['esito'] == 'OK', VERDE, ROSSO)
-    fig.add_trace(go.Bar(x=quad['mese'], y=quad['scarto'], marker_color=colori, name='Scarto A vs B'))
-    fig.add_hline(y=soglia, line_dash='dash', line_color='#607080')
-    fig.add_hline(y=-soglia, line_dash='dash', line_color='#607080', annotation_text='Tolleranza')
-    fig.update_layout(height=400, title='Scarto tra le due fonti, mese per mese', yaxis_tickformat='.1%',
-                      hovermode='x unified')
+    fig.add_hrect(y0=-soglia, y1=soglia, fillcolor='rgba(46,125,50,0.10)', line_width=0, layer='below',
+                  annotation_text='Zona di tolleranza', annotation_position='top left',
+                  annotation_font_size=11, annotation_font_color='#2E7D32')
+    fig.add_hline(y=0, line_color='#90A4AE', line_width=1)
+    # stelo lollipop
+    for _, rr in quad.iterrows():
+        fig.add_shape(type='line', x0=rr['mese'], x1=rr['mese'], y0=0, y1=rr['scarto'],
+                      line=dict(color=ROSSO if rr['ko'] else VERDE, width=2), layer='below')
+    fig.add_trace(go.Scatter(
+        x=quad['mese'], y=quad['scarto'], mode='markers',
+        marker=dict(size=np.where(quad['ko'], 18, 11),
+                    color=np.where(quad['ko'], ROSSO, VERDE),
+                    line=dict(color='white', width=1.5)),
+        text=[pct(s) for s in quad['scarto']],
+        hovertemplate='%{x|%m/%Y}<br>scarto %{text}<extra></extra>', name='Scarto A vs B'))
+    for _, rr in quad[quad['ko']].iterrows():
+        fig.add_annotation(x=rr['mese'], y=rr['scarto'], text=f'<b>{pct(rr["scarto"])}</b>',
+                           yshift=22 if rr['scarto'] > 0 else -22, showarrow=False,
+                           font=dict(color=ROSSO, size=12))
+    fig.update_layout(height=420, title='Scarto tra le due fonti, mese per mese',
+                      yaxis=dict(title='Scarto %', tickformat='.0%', range=[-y_max, y_max], zeroline=False),
+                      xaxis=dict(title=None), showlegend=False, plot_bgcolor='white')
     st.plotly_chart(fig, width='stretch')
 
-    mostra_q = quad.copy()
+    mostra_q = quad[['mese', 'Reparto (fonte A)', 'Gestionale (fonte B)', 'scarto', 'esito']].copy()
     mostra_q['mese'] = mostra_q['mese'].dt.strftime('%m/%Y')
     for c in ['Reparto (fonte A)', 'Gestionale (fonte B)']:
         mostra_q[c] = mostra_q[c].map(num)
     mostra_q['scarto'] = quad['scarto'].map(pct)
-    st.dataframe(mostra_q, width='stretch', hide_index=True)
+
+    def colora_esito(v):
+        if 'Verifica' in str(v):
+            return 'background-color: #FFEBEE; color: #B71C1C; font-weight: 700;'
+        return 'background-color: #E8F5E9; color: #1B5E20; font-weight: 700;'
+
+    styler = (mostra_q.style
+              .map(colora_esito, subset=['esito'])
+              .set_properties(subset=['scarto', 'esito'], **{'text-align': 'center'}))
+    st.dataframe(styler, width='stretch', hide_index=True, height=460,
+                 column_config={
+                     'mese': st.column_config.TextColumn('Mese', width='small'),
+                     'esito': st.column_config.TextColumn('Esito', width='small'),
+                     'scarto': st.column_config.TextColumn('Scarto', width='small'),
+                 })
     st.markdown('<p class="small-note">Controlli come questo girano a ogni aggiornamento dei dati: nessun numero '
                 'viene pubblicato se una quadratura non torna. Un report sbagliato è peggio di un report in ritardo.</p>',
                 unsafe_allow_html=True)

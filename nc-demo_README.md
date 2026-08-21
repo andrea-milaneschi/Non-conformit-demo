@@ -34,7 +34,8 @@ Nessun file esterno richiesto (dati deterministici, seed fisso).
 
 ## 👤 Autore
 
-**Andrea Milaneschi** — Responsabile Laboratorio Controllo Qualità e R&S. Master in Controllo di Gestione (24ORE Business School, in corso).
+**Andrea Milaneschi** — Analista dati & Controllo di gestione. Responsabile Laboratorio Controllo Qualità e R&S. Master in Controllo di Gestione (24ORE Business School, in corso).
 
 - 📧 andreamilaneschi95@gmail.com
 - 🔗 [GitHub](https://github.com/andrea-milaneschi)
+- 📄 [CV completo](https://github.com/andrea-milaneschi/digital-resume/blob/main/CV_Milaneschi_Andrea.pdf)
