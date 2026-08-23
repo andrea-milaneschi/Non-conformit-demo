@@ -32,6 +32,14 @@ streamlit run app.py
 
 Nessun file esterno richiesto (dati deterministici, seed fisso).
 
+## Roadmap
+
+Questa demo mostra il metodo. Sul registro reale:
+
+- **In corso** — Collegamento tra costo della non qualita e marginalita di commessa, per vedere quanto un difetto ricorrente erode il margine di una linea.
+- **Prossimo** — Azioni correttive con responsabile e scadenza tracciate nello stesso sistema, con promemoria automatici.
+- **Esploro** — Estensione dei controlli di coerenza a tutte le fonti dati aziendali, non solo produzione.
+
 ## 👤 Autore
 
 **Andrea Milaneschi** — Analista dati & Controllo di gestione. Responsabile Laboratorio Controllo Qualità e R&S. Master in Controllo di Gestione (24ORE Business School, in corso).
