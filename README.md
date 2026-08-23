@@ -21,6 +21,40 @@ Demo pubblica di due strumenti di gestione qualità per una **PMI manifatturiera
 - **Origine ≠ colpa** — "materiale da fornitore" apre una rivalsa, "specifica non chiara" apre una revisione degli accordi
 - **Nessun numero viene pubblicato se una quadratura non torna** — un report sbagliato è peggio di un report in ritardo
 
+## Il database
+
+I dati stanno in un **database SQLite** (`qualita.db`), con le tabelle di lookup separate dal registro.
+
+```
+clienti ──────┐
+tipi_difetto ─┼──< non_conformita   (160 righe, 24 mesi)
+origini ──────┘
+                  fatturato_mensile      (24)
+                  produzione_reparto     (12)  ─┐ le due sorgenti
+                  produzione_gestionale  (12)  ─┘ da quadrare
+```
+
+**Perché le tabelle di lookup contano.** Se il tipo di difetto fosse un campo di testo libero, "Difetto estetico" e "difetto estetico " sarebbero due categorie diverse e il Pareto non direbbe nulla. Una chiave esterna rende impossibile scrivere una categoria che non esiste: la qualità della statistica comincia dallo schema.
+
+**Un trigger tiene coerente lo stato.** Una non conformità chiusa deve avere i giorni di chiusura; una aperta non può averli. La regola sta nel database, quindi vale anche per chi scrive senza passare dall'app.
+
+Le viste fanno il lavoro:
+
+- `v_pareto_difetti` — Pareto con la **percentuale cumulata calcolata in SQL** (`SUM(SUM(costo)) OVER`): la regola 80/20 esce dalla query. Nel dataset tre difetti su sei fanno il 79% del costo
+- `v_costo_mensile` — costo e incidenza sul fatturato, con `LEFT JOIN` dal fatturato così un mese senza non conformità resta a zero invece di sparire dalla serie
+- `v_quadratura` — le due sorgenti di produzione a confronto: due tabelle distinte, non due colonne dello stesso foglio
+
+| File | Cosa contiene |
+|---|---|
+| `schema.sql` | Tabelle, vincoli, trigger, indici, viste |
+| `build_db.py` | Genera il registro con seed fisso e inietta gli scarti |
+| `db.py` | Le query; i filtri del registro li applica il database |
+| `app.py` | Solo presentazione |
+
+```bash
+python build_db.py
+```
+
 ## 🚀 Avvio
 
 ```bash

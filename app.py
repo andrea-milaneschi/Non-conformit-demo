@@ -19,6 +19,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 
+import db
 import theme
 
 theme.setup('Gestione Qualità & Dati — Demo', icona='🔍')
@@ -57,53 +58,14 @@ def badge(text, kind='ok'):
 # ---------------------------------------------------------------
 # Dati generati — azienda manifatturiera simulata
 # ---------------------------------------------------------------
-DIFETTI = {
-    'Difetto dimensionale':        {'p': 0.24, 'costo_medio': 520},
-    'Difetto estetico':            {'p': 0.22, 'costo_medio': 300},
-    'Componente errato o mancante': {'p': 0.18, 'costo_medio': 610},
-    'Errore di assemblaggio':      {'p': 0.15, 'costo_medio': 560},
-    'Imballo danneggiato':         {'p': 0.11, 'costo_medio': 180},
-    'Etichetta / documenti errati': {'p': 0.10, 'costo_medio': 120},
-}
-ORIGINI = ['Processo interno', 'Materiale da fornitore', 'Specifica cliente non chiara', 'Trasporto / logistica']
-CLIENTI = ['Cliente Alfa', 'Cliente Beta', 'Cliente Gamma', 'Cliente Delta', 'Cliente Epsilon', 'Cliente Zeta']
-FASI = ['Aperta', 'Analisi causa', 'Azione in corso', 'Chiusa']
+# ---------------------------------------------------------------
+# Dati dal database (schema.sql, db.py): lookup e registro
+# ---------------------------------------------------------------
+DIFETTI = db.tipi_difetto()
+CLIENTI = db.clienti()
+FASI = db.stati()
 
-@st.cache_data(show_spinner=False)
-def genera():
-    rng = np.random.default_rng(11)
-    mesi = pd.date_range('2024-01-01', periods=24, freq='MS')
-    rows = []
-    rec_id = 100
-    for m in mesi:
-        n = max(2, int(rng.normal(7, 2)))
-        for _ in range(n):
-            rec_id += 1
-            difetto = rng.choice(list(DIFETTI.keys()), p=[d['p'] for d in DIFETTI.values()])
-            costo = max(40, rng.normal(DIFETTI[difetto]['costo_medio'], DIFETTI[difetto]['costo_medio'] * 0.35))
-            eta = (pd.Timestamp('2025-12-31') - m).days
-            if eta > 60:
-                stato = 'Chiusa'
-            else:
-                stato = rng.choice(FASI, p=[0.10, 0.25, 0.30, 0.35])
-            giorni = max(1, rng.normal(12, 6)) if stato == 'Chiusa' else np.nan
-            rows.append({
-                'ID': f'{1000 + rec_id}',
-                'data': m + pd.Timedelta(days=int(rng.integers(0, 27))),
-                'mese': m,
-                'cliente': rng.choice(CLIENTI),
-                'difetto': difetto,
-                'origine': rng.choice(ORIGINI, p=[0.45, 0.28, 0.15, 0.12]),
-                'pezzi': int(max(5, rng.normal(180, 120))),
-                'costo': costo,
-                'stato': stato,
-                'giorni_chiusura': giorni,
-            })
-    df = pd.DataFrame(rows)
-    fatt = pd.DataFrame({'mese': mesi, 'fatturato': 900_000 * rng.normal(1, 0.08, len(mesi))})
-    return df, fatt
 
-reg, fatt = genera()
 
 # ---------------------------------------------------------------
 # Header
@@ -112,11 +74,12 @@ st.title('Gestione Non Conformità & Qualità dei Dati — Demo')
 st.caption('Demo (dati generati su azienda simulata) di due strumenti: il registro delle non conformità con '
            'Pareto delle cause e costo della non qualità, e i controlli di coerenza dei dati.')
 
-aperte = len(reg[reg['stato'] != 'Chiusa'])
-tempo_medio = reg['giorni_chiusura'].mean()
-costo_12m = reg[reg['mese'] >= reg['mese'].max() - pd.DateOffset(months=11)]['costo'].sum()
-fatt_12m = fatt[fatt['mese'] >= fatt['mese'].max() - pd.DateOffset(months=11)]['fatturato'].sum()
-incidenza = costo_12m / fatt_12m
+sint = db.sintesi()
+aperte = sint['aperte']
+tempo_medio = sint['giorni_medi']
+costo_12m = sint['costo_12m']
+fatt_12m = sint['fatturato_12m']
+incidenza = sint['incidenza_12m']
 
 st.markdown(
     f'<div class="ds-summary"><div class="t">Stato del sistema qualità</div>'
@@ -139,10 +102,9 @@ with tabs[0]:
     with f2:
         cliente_f = st.multiselect('Cliente', CLIENTI, default=CLIENTI)
     with f3:
-        difetto_f = st.multiselect('Tipo di problema', list(DIFETTI.keys()), default=list(DIFETTI.keys()))
+        difetto_f = st.multiselect('Tipo di problema', DIFETTI, default=DIFETTI)
 
-    r = reg[reg['stato'].isin(stato_f) & reg['cliente'].isin(cliente_f) & reg['difetto'].isin(difetto_f)] \
-        .sort_values('data', ascending=False)
+    r = db.registro(stato_f, cliente_f, difetto_f)
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric('Segnalazioni nel filtro', num(len(r)))
@@ -151,7 +113,7 @@ with tabs[0]:
     k4.metric('Costo totale', eur(r['costo'].sum()))
 
     mostra = r[['ID', 'data', 'cliente', 'difetto', 'origine', 'pezzi', 'costo', 'stato']].copy()
-    mostra['data'] = mostra['data'].dt.strftime('%d/%m/%Y')
+    mostra['data'] = pd.to_datetime(mostra['data']).dt.strftime('%d/%m/%Y')
     mostra['costo'] = mostra['costo'].map(eur)
     mostra = mostra.rename(columns={'difetto': 'tipo di problema'})
     st.dataframe(mostra, width='stretch', hide_index=True, height=420)
@@ -168,8 +130,9 @@ with tabs[1]:
     st.caption('La regola 80/20 applicata ai problemi: poche cause generano la maggior parte del costo. '
                'Il Pareto decide dove concentrare le azioni correttive.')
 
-    par = reg.groupby('difetto', as_index=False)['costo'].sum().sort_values('costo', ascending=False)
-    par['cum_pct'] = par['costo'].cumsum() / par['costo'].sum()
+    # La percentuale cumulata la calcola la vista v_pareto_difetti con una
+    # window function: la regola 80/20 esce dalla query, non da pandas.
+    par = db.pareto().rename(columns={'pct_cumulata': 'cum_pct'})
 
     fig = go.Figure()
     fig.add_trace(go.Bar(x=par['difetto'], y=par['costo'], name='Costo', marker_color=BLU))
@@ -184,13 +147,14 @@ with tabs[1]:
 
     g1, g2 = st.columns(2)
     with g1:
-        trend = reg.groupby('mese').size().reset_index(name='n')
+        trend = db.trend_mensile().rename(columns={'casi': 'n'})
+        trend['mese'] = pd.to_datetime(trend['periodo'])
         fig = px.line(trend, x='mese', y='n', markers=True, title='Segnalazioni aperte per mese')
         fig.update_traces(line_color=BLU, line_width=3)
         fig.update_layout(height=380, hovermode='x unified')
         st.plotly_chart(fig, width='stretch')
     with g2:
-        orig = reg.groupby('origine', as_index=False)['costo'].sum()
+        orig = db.per_origine()
         fig = px.pie(orig, names='origine', values='costo', hole=0.45, title='Costo per origine')
         fig.update_layout(height=380)
         st.plotly_chart(fig, width='stretch')
@@ -207,13 +171,15 @@ with tabs[2]:
     st.caption('È un costo doppio: il costo vivo della rilavorazione o del reso, più la capacità produttiva usata '
                'per rifare il lavoro invece di produrne di nuovo.')
 
-    mensile = reg.groupby('mese', as_index=False)['costo'].sum().merge(fatt, on='mese')
-    mensile['incidenza'] = mensile['costo'] / mensile['fatturato']
+    # v_costo_mensile unisce costo e fatturato con LEFT JOIN dal fatturato:
+    # un mese senza non conformita' resta a zero invece di sparire dalla serie.
+    mensile = db.costo_mensile()
+    mensile['mese'] = pd.to_datetime(mensile['periodo'])
 
     k1, k2, k3 = st.columns(3)
     k1.metric('Costo ultimi 12 mesi', eur(costo_12m))
     k2.metric('Incidenza su fatturato', pct(incidenza))
-    k3.metric('Costo medio per segnalazione', eur(reg['costo'].mean()))
+    k3.metric('Costo medio per segnalazione', eur(sint['costo_totale'] / sint['totali']))
 
     fig = go.Figure()
     fig.add_trace(go.Bar(x=mensile['mese'], y=mensile['costo'], name='Costo', marker_color=ARANCIO))
@@ -226,7 +192,7 @@ with tabs[2]:
                       hovermode='x unified')
     st.plotly_chart(fig, width='stretch')
 
-    per_cliente = reg.groupby('cliente', as_index=False)['costo'].sum().sort_values('costo')
+    per_cliente = db.costo_per_cliente()
     fig = px.bar(per_cliente, x='costo', y='cliente', orientation='h', title='Costo per cliente')
     fig.update_traces(marker_color=BLU)
     fig.update_layout(height=380)
@@ -241,17 +207,15 @@ with tabs[3]:
                'dire la stessa cosa (quantità dichiarata dal reparto vs quantità a gestionale), confrontate riga per '
                'riga. Lo stesso principio vale per qualsiasi quadratura tra sistemi.')
 
-    rng = np.random.default_rng(3)
-    mesi_q = pd.date_range('2025-01-01', periods=12, freq='MS')
-    fonte_a = pd.Series(3000 * rng.normal(1, 0.06, 12), index=mesi_q)
-    fonte_b = fonte_a * rng.normal(1, 0.008, 12)
-    fonte_b.iloc[4] *= 0.93     # scarto iniettato: -7%
-    fonte_b.iloc[9] *= 1.05     # scarto iniettato: +5%
-
     soglia = st.slider('Soglia di tolleranza (%)', 0.5, 5.0, 2.0, step=0.5) / 100
 
-    quad = pd.DataFrame({'mese': mesi_q, 'Reparto (fonte A)': fonte_a.values, 'Gestionale (fonte B)': fonte_b.values})
-    quad['scarto'] = quad['Gestionale (fonte B)'] / quad['Reparto (fonte A)'] - 1
+    # Le due sorgenti sono due tabelle distinte (produzione_reparto e
+    # produzione_gestionale): il confronto e' un JOIN nella vista v_quadratura.
+    quad = db.quadratura().drop(columns=['scarto']).rename(columns={
+        'pezzi_reparto': 'Reparto (fonte A)',
+        'pezzi_gestionale': 'Gestionale (fonte B)',
+        'scarto_pct': 'scarto'})
+    quad['mese'] = pd.to_datetime(quad['periodo'])
     quad['ko'] = quad['scarto'].abs() > soglia
     quad['esito'] = np.where(quad['ko'], '⚠ Verifica', '✓ OK')
 
