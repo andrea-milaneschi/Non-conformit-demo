@@ -19,22 +19,20 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 
-st.set_page_config(page_title='Gestione Qualità & Dati — Demo', page_icon='🔍', layout='wide')
+import theme
 
-st.markdown('''
+theme.setup('Gestione Qualità & Dati — Demo', icona='🔍')
+
+st.markdown(f'''
 <style>
-.block-container {padding-top: 1.4rem;}
-.summary-box {background: linear-gradient(135deg, #102A43 0%, #243B53 100%); color: white; border-radius: 22px; padding: 22px 26px; margin-bottom: 18px; box-shadow: 0 8px 22px rgba(16,42,67,0.18);}
-.summary-title {font-size: 1.3rem; font-weight: 800; margin-bottom: 6px;}
-.summary-text {font-size: 1.02rem; color: #D9E2EC;}
-.small-note {color: #607080; font-size: 0.92rem;}
+.small-note {{color: {theme.SLATE}; font-size: 0.88rem; line-height: 1.55; max-width: 82ch;}}
 </style>
 ''', unsafe_allow_html=True)
 
-BLU = '#345995'
-ARANCIO = '#F46036'
-ROSSO = '#D7263D'
-VERDE = '#2E7D32'
+BLU = theme.NAVY
+ARANCIO = theme.EMBER
+ROSSO = theme.BAD
+VERDE = theme.GOOD
 
 def eur(v):
     if pd.isna(v):
@@ -121,8 +119,8 @@ fatt_12m = fatt[fatt['mese'] >= fatt['mese'].max() - pd.DateOffset(months=11)]['
 incidenza = costo_12m / fatt_12m
 
 st.markdown(
-    f'<div class="summary-box"><div class="summary-title">Stato del sistema qualità</div>'
-    f'<div class="summary-text">{aperte} segnalazioni aperte · tempo medio di chiusura {tempo_medio:.0f} giorni · '
+    f'<div class="ds-summary"><div class="t">Stato del sistema qualità</div>'
+    f'<div class="b">{aperte} segnalazioni aperte · tempo medio di chiusura {tempo_medio:.0f} giorni · '
     f'costo della non qualità negli ultimi 12 mesi {eur(costo_12m)} ({pct(incidenza)} del fatturato). '
     f'Poche cause spiegano la maggior parte del costo: è lì che conviene intervenire.</div></div>',
     unsafe_allow_html=True)
@@ -133,7 +131,7 @@ tabs = st.tabs(['Registro segnalazioni', 'Pareto & Trend', 'Costo della non qual
 # TAB 1 — Registro
 # ---------------------------------------------------------------
 with tabs[0]:
-    st.subheader('Registro delle segnalazioni')
+    theme.section('Registro delle segnalazioni')
     st.caption('Ogni reclamo, difetto o reso diventa una riga tracciata: chi, cosa, quanto è costato, a che punto è.')
     f1, f2, f3 = st.columns(3)
     with f1:
@@ -166,7 +164,7 @@ with tabs[0]:
 # TAB 2 — Pareto & trend
 # ---------------------------------------------------------------
 with tabs[1]:
-    st.subheader('Pareto delle cause')
+    theme.section('Pareto delle cause')
     st.caption('La regola 80/20 applicata ai problemi: poche cause generano la maggior parte del costo. '
                'Il Pareto decide dove concentrare le azioni correttive.')
 
@@ -205,7 +203,7 @@ with tabs[1]:
 # TAB 3 — Costo della non qualità
 # ---------------------------------------------------------------
 with tabs[2]:
-    st.subheader('Costo della non qualità')
+    theme.section('Costo della non qualità')
     st.caption('È un costo doppio: il costo vivo della rilavorazione o del reso, più la capacità produttiva usata '
                'per rifare il lavoro invece di produrne di nuovo.')
 
@@ -238,7 +236,7 @@ with tabs[2]:
 # TAB 4 — Coerenza dei dati
 # ---------------------------------------------------------------
 with tabs[3]:
-    st.subheader('Controlli di coerenza dei dati')
+    theme.section('Controlli di coerenza dei dati')
     st.caption('Prima che un numero entri in un report, deve passare i controlli. Qui: due fonti che dovrebbero '
                'dire la stessa cosa (quantità dichiarata dal reparto vs quantità a gestionale), confrontate riga per '
                'riga. Lo stesso principio vale per qualsiasi quadratura tra sistemi.')
@@ -320,7 +318,7 @@ with tabs[3]:
 # TAB 5 — Metodo
 # ---------------------------------------------------------------
 with tabs[4]:
-    st.subheader('Il metodo dietro gli strumenti')
+    theme.section('Il metodo dietro gli strumenti')
     c1, c2 = st.columns(2)
     with c1:
         st.markdown('''
