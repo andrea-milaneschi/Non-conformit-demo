@@ -1,0 +1,9 @@
+# Il design di questa app e' costruito per il tema chiaro (hero navy, card bianche,
+# testo scuro). Senza questo blocco, chi ha il sistema in dark mode vede i titoli
+# di sezione in navy su fondo nero: contrasto 1.29, di fatto invisibili.
+[theme]
+base = "light"
+primaryColor = "#F46036"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F9FC"
+textColor = "#22303C"
