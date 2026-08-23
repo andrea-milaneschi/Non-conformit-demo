@@ -58,8 +58,8 @@ python build_db.py
 ## 🚀 Avvio
 
 ```bash
-git clone https://github.com/andrea-milaneschi/nc-register-demo.git
-cd nc-register-demo
+git clone https://github.com/andrea-milaneschi/Non-conformit-demo.git
+cd Non-conformit-demo
 pip install -r requirements.txt
 streamlit run app.py
 ```
